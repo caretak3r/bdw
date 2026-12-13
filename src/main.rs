@@ -241,8 +241,11 @@ fn handle_mouse(
             } else if app.mode == Mode::Normal
                 && ui::region_contains(regions.board, mouse.column, mouse.row)
             {
-                if let Some(ordinal) = ui::board::ordinal_at_row(app, regions.board, mouse.row) {
-                    app.selected = ordinal;
+                if let Some(row) = ui::board::ordinal_at_row(app, regions.board, mouse.row) {
+                    app.selected = row;
+                    if ui::board::is_group_row(app, row) {
+                        app.apply_action(Action::ToggleGroup);
+                    }
                 }
             }
         }

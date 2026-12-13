@@ -2,7 +2,7 @@
 //! results. Both are kept as small, pure-ish functions/methods so they are
 //! testable without a terminal or a running `bd`.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
 
 use chrono::{DateTime, Utc};
@@ -45,6 +45,12 @@ pub(crate) enum Action {
     OpenDetail,
     GroupEpic,
     GroupStatus,
+    /// Fold/unfold the group under the cursor (space).
+    ToggleGroup,
+    CollapseGroup,
+    ExpandGroup,
+    /// Fold every group, or unfold them all if everything is already folded.
+    ToggleAllGroups,
     EnterSearch,
     CycleActor,
     ToggleOrientation,
@@ -88,6 +94,10 @@ pub(crate) fn key_to_action(code: KeyCode) -> Option<Action> {
         KeyCode::Esc => Some(Action::ClearFilters),
         KeyCode::Char('e') => Some(Action::GroupEpic),
         KeyCode::Char('s') => Some(Action::GroupStatus),
+        KeyCode::Char(' ') => Some(Action::ToggleGroup),
+        KeyCode::Left | KeyCode::Char('h') => Some(Action::CollapseGroup),
+        KeyCode::Right | KeyCode::Char('l') => Some(Action::ExpandGroup),
+        KeyCode::Char('z') => Some(Action::ToggleAllGroups),
         KeyCode::Char('/') => Some(Action::EnterSearch),
         KeyCode::Char('a') => Some(Action::CycleActor),
         KeyCode::Char('v') => Some(Action::ToggleOrientation),
@@ -157,6 +167,9 @@ pub(crate) struct App {
     pub(crate) should_quit: bool,
     pub(crate) mode: Mode,
     pub(crate) group_by: GroupBy,
+    /// Keys of folded groups (see `ui::board`); survives refreshes and
+    /// switching between status/epic grouping since keys differ per mode.
+    pub(crate) collapsed: HashSet<String>,
     pub(crate) search: String,
     pub(crate) actor_filter: Option<Actor>,
     pub(crate) orientation: Orientation,
@@ -193,6 +206,7 @@ impl App {
             should_quit: false,
             mode: Mode::Normal,
             group_by: GroupBy::Status,
+            collapsed: HashSet::new(),
             search: String::new(),
             actor_filter: None,
             orientation: Orientation::Horizontal,
@@ -218,6 +232,7 @@ impl App {
     /// replaced from the snapshot, never patched from events, so a missed or
     /// malformed event can never leave the board in a wrong state.
     pub(crate) fn apply_refresh(&mut self, outcome: RefreshOutcome) {
+        let was_seeded = self.seeded;
         self.counts = outcome.counts;
         self.malformed = outcome.malformed;
         self.last_update = Some(outcome.at);
@@ -261,6 +276,11 @@ impl App {
             .enumerate()
             .map(|(idx, issue)| (issue.id.clone(), idx))
             .collect();
+        if !was_seeded {
+            // Row 0 is a group header; start on the first issue so ⏎ opens
+            // its detail instead of folding the section.
+            self.selected = 1;
+        }
         self.clamp_selection();
     }
 
@@ -353,11 +373,18 @@ impl App {
             Action::Top => self.selected = 0,
             Action::Bottom => self.selected = self.visible_row_count().saturating_sub(1),
             Action::OpenDetail => {
-                if self.visible_row_count() > 0 {
+                if self.selected_issue().is_some() {
                     self.mode = Mode::Detail;
                     self.detail_scroll = 0;
+                } else {
+                    // A plain section header has no detail; ⏎ folds it.
+                    self.set_group_collapsed(None);
                 }
             }
+            Action::ToggleGroup => self.set_group_collapsed(None),
+            Action::CollapseGroup => self.set_group_collapsed(Some(true)),
+            Action::ExpandGroup => self.set_group_collapsed(Some(false)),
+            Action::ToggleAllGroups => self.toggle_all_groups(),
             Action::GroupEpic => {
                 self.group_by = GroupBy::Epic;
                 self.clamp_selection();
@@ -445,6 +472,44 @@ impl App {
         };
     }
 
+    /// Folds (`Some(true)`), unfolds (`Some(false)`) or flips (`None`) the
+    /// group the cursor is in. Folding parks the cursor on the group's
+    /// header, since the row it was on just disappeared.
+    pub(crate) fn set_group_collapsed(&mut self, want: Option<bool>) {
+        let Some((header, key)) = crate::ui::board::group_at(self) else {
+            return;
+        };
+        let was = self.collapsed.contains(&key);
+        let now = want.unwrap_or(!was);
+        if now == was {
+            return;
+        }
+        if now {
+            self.collapsed.insert(key);
+            self.selected = header;
+        } else {
+            self.collapsed.remove(&key);
+        }
+        self.clamp_selection();
+    }
+
+    fn toggle_all_groups(&mut self) {
+        let keys = crate::ui::board::group_keys(self);
+        let anchor = crate::ui::board::group_at(self).map(|(_, key)| key);
+        if keys.iter().any(|key| !self.collapsed.contains(key)) {
+            self.collapsed.extend(keys);
+        } else {
+            for key in &keys {
+                self.collapsed.remove(key);
+            }
+        }
+        // Row indexes shifted; keep the cursor on the group it was in.
+        if let Some(idx) = anchor.and_then(|key| crate::ui::board::header_index(self, &key)) {
+            self.selected = idx;
+        }
+        self.clamp_selection();
+    }
+
     pub(crate) fn begin_drag(&mut self) {
         self.dragging_split = true;
     }
@@ -518,6 +583,18 @@ mod tests {
             Some(Action::ToggleOrientation)
         );
         assert_eq!(key_to_action(KeyCode::Char('t')), Some(Action::CycleTheme));
+        assert_eq!(key_to_action(KeyCode::Char(' ')), Some(Action::ToggleGroup));
+        assert_eq!(key_to_action(KeyCode::Left), Some(Action::CollapseGroup));
+        assert_eq!(
+            key_to_action(KeyCode::Char('h')),
+            Some(Action::CollapseGroup)
+        );
+        assert_eq!(key_to_action(KeyCode::Right), Some(Action::ExpandGroup));
+        assert_eq!(key_to_action(KeyCode::Char('l')), Some(Action::ExpandGroup));
+        assert_eq!(
+            key_to_action(KeyCode::Char('z')),
+            Some(Action::ToggleAllGroups)
+        );
     }
 
     #[test]
@@ -567,7 +644,7 @@ mod tests {
         app.handle_key(KeyCode::Char('1'));
         assert_eq!(app.search, "a-1");
         // `j` must not move selection while typing.
-        assert_eq!(app.selected, 0);
+        assert_eq!(app.selected, 1);
         app.handle_key(KeyCode::Enter);
         assert_eq!(app.mode, Mode::Normal);
         assert_eq!(app.search, "a-1");

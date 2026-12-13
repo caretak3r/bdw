@@ -49,6 +49,7 @@ Orientation toggle (`v`) and drag-to-resize pane splits:
 
 - **Live updates** — watches `.beads/` via `notify`, debounces bursts, and never invokes `bd` more than once a second.
 - **Two groupings** — by status (`s`) or by epic tree (`e`).
+- **Collapsible groups** — fold any status section or epic (`␣`, click, `h`/`l`); `z` folds or unfolds everything. Headers keep their counts or progress bar, and search always shows matches.
 - **Markdown-rendered detail overlay** (`⏎`) — description, notes, and history render headings, emphasis, lists, blockquotes, tables, and fenced code blocks.
 - **Live events feed** — a scrolling audit trail (`bd`'s JSONL event log), diffed against snapshots so status transitions show up immediately.
 - **Actor strip** — every actor touching the project, with an `[a]` filter and recency-weighted activity.
@@ -84,7 +85,10 @@ bdw --check       # one refresh, print a summary, exit non-interactively
 | Key | Action |
 | --- | --- |
 | `↑↓` / `j` `k` | Move selection |
-| `⏎` | Open issue detail |
+| `⏎` | Open issue / epic detail (on a status header: fold it) |
+| `␣` | Fold / unfold the group under the cursor |
+| `h` `←` / `l` `→` | Collapse / expand the group |
+| `z` | Fold / unfold all groups |
 | `esc` | Close overlay / clear filters |
 | `e` / `s` | Group by epic / status |
 | `t` | Cycle theme |
