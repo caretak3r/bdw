@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.1.3](https://github.com/caretak3r/bdw/compare/v0.1.2...v0.1.3) - 2026-12-13
+
+### Other
+
+- *(release)* bump minor on feat commits while on 0.x
+
 ## [0.1.2](https://github.com/caretak3r/bdw/compare/v0.1.1...v0.1.2) - 2026-09-11
 
 ### Other
