@@ -379,6 +379,9 @@ pub(crate) fn ordinal_at_row(app: &App, area: Rect, row: u16) -> Option<usize> {
     (list_pos < total).then_some(list_pos)
 }
 
+/// Background mix of yellow behind the row of the task being worked on.
+const CURRENT_TINT: f32 = 0.14;
+
 fn is_stale(issue: &Issue) -> bool {
     issue
         .updated_at
@@ -449,8 +452,12 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
                     app.theme.dim
                 };
                 let closed = issue.status == Status::Closed;
+                let wip = issue.status == Status::InProgress;
+                let is_current = app.current_issue().is_some_and(|c| c.id == issue.id);
                 let title_color = if is_selected {
                     app.theme.highlight_fg
+                } else if wip {
+                    app.theme.yellow
                 } else if stale || closed {
                     app.theme.dimmer
                 } else {
@@ -460,9 +467,24 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
                 if closed {
                     title_style = title_style.add_modifier(Modifier::CROSSED_OUT);
                 }
+                if is_current {
+                    title_style = title_style.add_modifier(Modifier::BOLD);
+                }
 
+                let indent = if indented { "    " } else { "  " };
                 let mut spans = vec![
-                    Span::raw(if indented { "    " } else { "  " }),
+                    if is_current {
+                        // The marker sits in the last indent column, so rows keep their alignment.
+                        let pad = &indent[..indent.len() - 1];
+                        Span::styled(
+                            format!("{pad}▶"),
+                            Style::default()
+                                .fg(app.theme.yellow)
+                                .add_modifier(Modifier::BOLD),
+                        )
+                    } else {
+                        Span::raw(indent)
+                    },
                     Span::styled(icon, Style::default().fg(icon_color)),
                     Span::raw(" "),
                     Span::styled(issue.id.clone(), Style::default().fg(id_color)),
@@ -482,10 +504,13 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
 
                 let mut item = ListItem::new(Line::from(spans));
                 let pulse = app.issue_pulse(&issue.id);
+                let base = app.theme.bg.unwrap_or(Color::Rgb(0, 0, 0));
                 if pulse > 0.0 && !is_selected {
-                    let base = app.theme.bg.unwrap_or(Color::Rgb(0, 0, 0));
                     let flash = crate::theme::lerp_rgb(base, app.theme.yellow, pulse);
                     item = item.style(Style::default().bg(flash));
+                } else if is_current && !is_selected {
+                    let tint = crate::theme::lerp_rgb(base, app.theme.yellow, CURRENT_TINT);
+                    item = item.style(Style::default().bg(tint));
                 }
                 items.push(item);
             }

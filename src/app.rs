@@ -302,6 +302,15 @@ impl App {
         })
     }
 
+    /// The task being worked on right now: the in-progress issue touched
+    /// most recently.
+    pub(crate) fn current_issue(&self) -> Option<&Issue> {
+        self.issues
+            .iter()
+            .filter(|i| i.status == Status::InProgress)
+            .max_by_key(|i| i.updated_at)
+    }
+
     /// `1.0` the instant an issue changes, fading linearly to `0.0` over
     /// `PULSE_MS`; `0.0` once decayed or never touched this session.
     pub(crate) fn issue_pulse(&self, issue_id: &str) -> f32 {
@@ -549,6 +558,25 @@ mod tests {
 
     fn issue(id: &str, status: &str) -> Issue {
         serde_json::from_value(serde_json::json!({ "id": id, "status": status })).unwrap()
+    }
+
+    #[test]
+    fn current_issue_is_the_most_recently_touched_in_progress_one() {
+        let stamped = |id: &str, status: &str, at: &str| -> Issue {
+            serde_json::from_value(
+                serde_json::json!({ "id": id, "status": status, "updated_at": at }),
+            )
+            .unwrap()
+        };
+        let app = app_with(vec![
+            stamped("a-old", "in_progress", "2026-12-01T00:00:00Z"),
+            stamped("a-new", "in_progress", "2026-12-10T00:00:00Z"),
+            stamped("a-open", "open", "2026-12-12T00:00:00Z"),
+        ]);
+        assert_eq!(app.current_issue().map(|i| i.id.as_str()), Some("a-new"));
+        assert!(app_with(vec![issue("a-open", "open")])
+            .current_issue()
+            .is_none());
     }
 
     fn feed_event(issue_id: &str, actor: Option<&str>, at: DateTime<Utc>) -> FeedEvent {
