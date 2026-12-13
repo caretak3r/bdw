@@ -1,7 +1,7 @@
 //! Runtime color themes, modeled on well-known terminal/editor palettes so
 //! the choice is instantly familiar rather than a bespoke guess at what
-//! "dark" or "light" should look like. `t` cycles Nord → Gruvbox → Dracula →
-//! Solarized Light → Nord; the choice persists across launches via a
+//! "dark" or "light" should look like. `t` cycles through `ThemeKind::ALL` in
+//! order and wraps; the choice persists across launches via a
 //! one-line file in `~/.config/bdw/` so `bdw` remembers the last pick
 //! without needing a config file format.
 
@@ -19,23 +19,37 @@ pub(crate) enum ThemeKind {
     TokyoNight,
     RosePine,
     Everforest,
+    Kanagawa,
+    OneDark,
+    Monokai,
+    AyuMirage,
+    NightOwl,
     SolarizedLight,
     RosePineDawn,
 }
 
 impl ThemeKind {
+    /// Cycle order: dark-background themes first, the two light ones last.
+    pub(crate) const ALL: [ThemeKind; 14] = [
+        ThemeKind::Nord,
+        ThemeKind::Gruvbox,
+        ThemeKind::Dracula,
+        ThemeKind::CatppuccinMocha,
+        ThemeKind::TokyoNight,
+        ThemeKind::RosePine,
+        ThemeKind::Everforest,
+        ThemeKind::Kanagawa,
+        ThemeKind::OneDark,
+        ThemeKind::Monokai,
+        ThemeKind::AyuMirage,
+        ThemeKind::NightOwl,
+        ThemeKind::SolarizedLight,
+        ThemeKind::RosePineDawn,
+    ];
+
     pub(crate) fn next(self) -> Self {
-        match self {
-            ThemeKind::Nord => ThemeKind::Gruvbox,
-            ThemeKind::Gruvbox => ThemeKind::Dracula,
-            ThemeKind::Dracula => ThemeKind::CatppuccinMocha,
-            ThemeKind::CatppuccinMocha => ThemeKind::TokyoNight,
-            ThemeKind::TokyoNight => ThemeKind::RosePine,
-            ThemeKind::RosePine => ThemeKind::Everforest,
-            ThemeKind::Everforest => ThemeKind::SolarizedLight,
-            ThemeKind::SolarizedLight => ThemeKind::RosePineDawn,
-            ThemeKind::RosePineDawn => ThemeKind::Nord,
-        }
+        let idx = Self::ALL.iter().position(|k| *k == self).unwrap_or(0);
+        Self::ALL[(idx + 1) % Self::ALL.len()]
     }
 
     pub(crate) fn label(self) -> &'static str {
@@ -47,24 +61,19 @@ impl ThemeKind {
             ThemeKind::TokyoNight => "tokyo-night",
             ThemeKind::RosePine => "rose-pine",
             ThemeKind::Everforest => "everforest",
+            ThemeKind::Kanagawa => "kanagawa",
+            ThemeKind::OneDark => "one-dark",
+            ThemeKind::Monokai => "monokai",
+            ThemeKind::AyuMirage => "ayu-mirage",
+            ThemeKind::NightOwl => "night-owl",
             ThemeKind::SolarizedLight => "solarized-light",
             ThemeKind::RosePineDawn => "rose-pine-dawn",
         }
     }
 
     fn from_label(s: &str) -> Option<Self> {
-        match s.trim() {
-            "nord" => Some(ThemeKind::Nord),
-            "gruvbox" => Some(ThemeKind::Gruvbox),
-            "dracula" => Some(ThemeKind::Dracula),
-            "catppuccin-mocha" => Some(ThemeKind::CatppuccinMocha),
-            "tokyo-night" => Some(ThemeKind::TokyoNight),
-            "rose-pine" => Some(ThemeKind::RosePine),
-            "everforest" => Some(ThemeKind::Everforest),
-            "solarized-light" => Some(ThemeKind::SolarizedLight),
-            "rose-pine-dawn" => Some(ThemeKind::RosePineDawn),
-            _ => None,
-        }
+        let s = s.trim();
+        Self::ALL.into_iter().find(|kind| kind.label() == s)
     }
 
     pub(crate) fn theme(self) -> Theme {
@@ -76,6 +85,11 @@ impl ThemeKind {
             ThemeKind::TokyoNight => Theme::tokyo_night(),
             ThemeKind::RosePine => Theme::rose_pine(),
             ThemeKind::Everforest => Theme::everforest(),
+            ThemeKind::Kanagawa => Theme::kanagawa(),
+            ThemeKind::OneDark => Theme::one_dark(),
+            ThemeKind::Monokai => Theme::monokai(),
+            ThemeKind::AyuMirage => Theme::ayu_mirage(),
+            ThemeKind::NightOwl => Theme::night_owl(),
             ThemeKind::SolarizedLight => Theme::solarized_light(),
             ThemeKind::RosePineDawn => Theme::rose_pine_dawn(),
         }
@@ -280,6 +294,106 @@ impl Theme {
         }
     }
 
+    /// <https://github.com/rebelot/kanagawa.nvim> — Wave: ink-wash dark with parchment-bright text.
+    pub(crate) fn kanagawa() -> Self {
+        Self {
+            fg: Color::Rgb(0xdc, 0xd7, 0xba),
+            dim: Color::Rgb(0xc8, 0xc0, 0x93),
+            dimmer: Color::Rgb(0x72, 0x71, 0x69),
+            border: Color::Rgb(0x54, 0x54, 0x6d),
+            green: Color::Rgb(0x98, 0xbb, 0x6c),
+            yellow: Color::Rgb(0xe6, 0xc3, 0x84),
+            red: Color::Rgb(0xe4, 0x68, 0x76),
+            orange: Color::Rgb(0xff, 0xa0, 0x66),
+            cyan: Color::Rgb(0x7f, 0xb4, 0xca),
+            blue: Color::Rgb(0x7e, 0x9c, 0xd8),
+            magenta: Color::Rgb(0x95, 0x7f, 0xb8),
+            sel_bg: Color::Rgb(0x2d, 0x4f, 0x67),
+            highlight_fg: Color::Rgb(0xf2, 0xec, 0xbc),
+            bg: Some(Color::Rgb(0x1f, 0x1f, 0x28)),
+        }
+    }
+
+    /// <https://github.com/atom/atom/tree/master/packages/one-dark-syntax> — Atom One Dark: soft light-gray text, saturated accents.
+    pub(crate) fn one_dark() -> Self {
+        Self {
+            fg: Color::Rgb(0xab, 0xb2, 0xbf),
+            dim: Color::Rgb(0x82, 0x89, 0x97),
+            dimmer: Color::Rgb(0x5c, 0x63, 0x70),
+            border: Color::Rgb(0x3e, 0x44, 0x51),
+            green: Color::Rgb(0x98, 0xc3, 0x79),
+            yellow: Color::Rgb(0xe5, 0xc0, 0x7b),
+            red: Color::Rgb(0xe0, 0x6c, 0x75),
+            orange: Color::Rgb(0xd1, 0x9a, 0x66),
+            cyan: Color::Rgb(0x56, 0xb6, 0xc2),
+            blue: Color::Rgb(0x61, 0xaf, 0xef),
+            magenta: Color::Rgb(0xc6, 0x78, 0xdd),
+            sel_bg: Color::Rgb(0x2c, 0x31, 0x3c),
+            highlight_fg: Color::Rgb(0xe6, 0xe9, 0xef),
+            bg: Some(Color::Rgb(0x28, 0x2c, 0x34)),
+        }
+    }
+
+    /// <https://monokai.pro> — classic Monokai: near-white text, neon accents.
+    pub(crate) fn monokai() -> Self {
+        Self {
+            fg: Color::Rgb(0xf8, 0xf8, 0xf2),
+            dim: Color::Rgb(0xa5, 0x9f, 0x85),
+            dimmer: Color::Rgb(0x75, 0x71, 0x5e),
+            border: Color::Rgb(0x49, 0x48, 0x3e),
+            green: Color::Rgb(0xa6, 0xe2, 0x2e),
+            yellow: Color::Rgb(0xe6, 0xdb, 0x74),
+            red: Color::Rgb(0xf9, 0x26, 0x72),
+            orange: Color::Rgb(0xfd, 0x97, 0x1f),
+            cyan: Color::Rgb(0x66, 0xd9, 0xef),
+            blue: Color::Rgb(0x81, 0x9a, 0xff),
+            magenta: Color::Rgb(0xae, 0x81, 0xff),
+            sel_bg: Color::Rgb(0x3e, 0x3d, 0x32),
+            highlight_fg: Color::Rgb(0xff, 0xff, 0xff),
+            bg: Some(Color::Rgb(0x27, 0x28, 0x22)),
+        }
+    }
+
+    /// <https://github.com/ayu-theme/ayu-colors> — Ayu Mirage: muted slate background, bright pastel text and accents.
+    pub(crate) fn ayu_mirage() -> Self {
+        Self {
+            fg: Color::Rgb(0xcc, 0xca, 0xc2),
+            dim: Color::Rgb(0x9a, 0x9f, 0xa8),
+            dimmer: Color::Rgb(0x70, 0x7a, 0x8c),
+            border: Color::Rgb(0x34, 0x3b, 0x4c),
+            green: Color::Rgb(0xba, 0xe6, 0x7e),
+            yellow: Color::Rgb(0xff, 0xd1, 0x73),
+            red: Color::Rgb(0xf2, 0x87, 0x79),
+            orange: Color::Rgb(0xff, 0xad, 0x66),
+            cyan: Color::Rgb(0x95, 0xe6, 0xcb),
+            blue: Color::Rgb(0x73, 0xd0, 0xff),
+            magenta: Color::Rgb(0xdf, 0xbf, 0xff),
+            sel_bg: Color::Rgb(0x2f, 0x3b, 0x54),
+            highlight_fg: Color::Rgb(0xf3, 0xf4, 0xf5),
+            bg: Some(Color::Rgb(0x1f, 0x24, 0x30)),
+        }
+    }
+
+    /// <https://github.com/sdras/night-owl-vscode-theme> — Night Owl: deep navy with luminous pastel text.
+    pub(crate) fn night_owl() -> Self {
+        Self {
+            fg: Color::Rgb(0xd6, 0xde, 0xeb),
+            dim: Color::Rgb(0x8b, 0xad, 0xc1),
+            dimmer: Color::Rgb(0x5f, 0x7e, 0x97),
+            border: Color::Rgb(0x1d, 0x3b, 0x53),
+            green: Color::Rgb(0xad, 0xdb, 0x67),
+            yellow: Color::Rgb(0xec, 0xc4, 0x8d),
+            red: Color::Rgb(0xef, 0x53, 0x50),
+            orange: Color::Rgb(0xf7, 0x8c, 0x6c),
+            cyan: Color::Rgb(0x7f, 0xdb, 0xca),
+            blue: Color::Rgb(0x82, 0xaa, 0xff),
+            magenta: Color::Rgb(0xc7, 0x92, 0xea),
+            sel_bg: Color::Rgb(0x0b, 0x29, 0x42),
+            highlight_fg: Color::Rgb(0xff, 0xff, 0xff),
+            bg: Some(Color::Rgb(0x01, 0x16, 0x27)),
+        }
+    }
+
     /// <https://github.com/sainnhe/everforest> — dark, medium contrast:
     /// warm, green-forward, designed to be easy on the eyes.
     pub(crate) fn everforest() -> Self {
@@ -363,29 +477,20 @@ pub(crate) fn save_theme_kind(kind: ThemeKind) {
 mod tests {
     use super::*;
 
-    const ALL_KINDS: [ThemeKind; 9] = [
-        ThemeKind::Nord,
-        ThemeKind::Gruvbox,
-        ThemeKind::Dracula,
-        ThemeKind::CatppuccinMocha,
-        ThemeKind::TokyoNight,
-        ThemeKind::RosePine,
-        ThemeKind::Everforest,
-        ThemeKind::SolarizedLight,
-        ThemeKind::RosePineDawn,
-    ];
-
     #[test]
     fn theme_kind_cycles_and_wraps() {
-        for pair in ALL_KINDS.windows(2) {
+        for pair in ThemeKind::ALL.windows(2) {
             assert_eq!(pair[0].next(), pair[1]);
         }
-        assert_eq!(ALL_KINDS[ALL_KINDS.len() - 1].next(), ALL_KINDS[0]);
+        assert_eq!(
+            ThemeKind::ALL[ThemeKind::ALL.len() - 1].next(),
+            ThemeKind::ALL[0]
+        );
     }
 
     #[test]
     fn theme_kind_label_roundtrips() {
-        for kind in ALL_KINDS {
+        for kind in ThemeKind::ALL {
             assert_eq!(ThemeKind::from_label(kind.label()), Some(kind));
         }
     }

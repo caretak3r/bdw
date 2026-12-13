@@ -35,7 +35,7 @@ Orientation toggle (`v`) and drag-to-resize pane splits:
 
 ### Themes
 
-`t` cycles through nine terminal-familiar palettes, persisted to `~/.config/bdw/theme`:
+`t` cycles through fourteen terminal-familiar palettes, persisted to `~/.config/bdw/theme`. Besides the ones pictured below there are bright-text-on-dark Kanagawa, One Dark, Monokai, Ayu Mirage and Night Owl, plus Nord, Gruvbox and Dracula:
 
 | | | |
 | --- | --- | --- |
@@ -53,7 +53,7 @@ Orientation toggle (`v`) and drag-to-resize pane splits:
 - **Live events feed** — a scrolling audit trail (`bd`'s JSONL event log), diffed against snapshots so status transitions show up immediately.
 - **Actor strip** — every actor touching the project, with an `[a]` filter and recency-weighted activity.
 - **Incremental search** (`/`), actor filter cycling, top/bottom jumps (`g`/`G`), mouse scroll and click-to-select.
-- **Nine terminal-familiar themes** (`t` to cycle) — Nord, Gruvbox, Dracula, Catppuccin Mocha, Tokyo Night, Rosé Pine (+ Dawn), Everforest, Solarized Light — persisted to `~/.config/bdw/theme`.
+- **Fourteen terminal-familiar themes** (`t` to cycle) — Nord, Gruvbox, Dracula, Catppuccin Mocha, Tokyo Night, Rosé Pine (+ Dawn), Everforest, Kanagawa, One Dark, Monokai, Ayu Mirage, Night Owl, Solarized Light — persisted to `~/.config/bdw/theme`.
 - **`--check` mode** — one refresh, print a summary, exit; useful for scripting or CI smoke tests.
 
 ## Install
