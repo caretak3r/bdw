@@ -13,3 +13,8 @@ publish = false
 
 # Binary-only crate (no [lib] target), so API semver-checks don't apply.
 semver_check = false
+
+# Standard semver from Conventional Commits: feat -> minor, fix -> patch,
+# breaking (`!` / BREAKING CHANGE) -> major (minor while 0.x, per cargo).
+# Without this, release-plz bumps only the patch for `feat` while on 0.x.
+features_always_increment_minor = true
