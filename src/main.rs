@@ -1,4 +1,5 @@
 mod app;
+mod folds;
 mod lifecycle;
 mod model;
 mod source;
@@ -130,7 +131,8 @@ async fn run_tui(root: PathBuf) -> Result<()> {
         .unwrap_or_else(|| root.display().to_string());
 
     let mut terminal = setup_terminal()?;
-    let app = App::new(root.clone(), project_name).with_theme(theme::load_theme_kind());
+    let mut app = App::new(root.clone(), project_name).with_theme(theme::load_theme_kind());
+    app.collapsed = folds::load(&root);
     let result = app_loop(&mut terminal, app, root).await;
     restore_terminal(&mut terminal)?;
     result
@@ -183,9 +185,10 @@ async fn app_loop(terminal: &mut Term, mut app: App, root: PathBuf) -> Result<()
     spawn_input_reader(input_tx);
 
     let (refresh_tx, mut refresh_rx) = tokio::sync::mpsc::channel::<RefreshOutcome>(8);
-    tokio::spawn(refresh_loop(root, refresh_tx));
+    tokio::spawn(refresh_loop(root.clone(), refresh_tx));
 
     let mut ticker = tokio::time::interval(Duration::from_secs(1));
+    let mut saved_folds = app.collapsed.clone();
     terminal
         .draw(|f| ui::draw(f, &app))
         .context("initial draw")?;
@@ -203,6 +206,10 @@ async fn app_loop(terminal: &mut Term, mut app: App, root: PathBuf) -> Result<()
                     }
                     Event::Mouse(mouse) => handle_mouse(terminal, &mut app, mouse)?,
                     _ => {}
+                }
+                if app.collapsed != saved_folds {
+                    folds::save(&root, &app.collapsed);
+                    saved_folds.clone_from(&app.collapsed);
                 }
             }
             Some(outcome) = refresh_rx.recv() => {

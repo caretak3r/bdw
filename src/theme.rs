@@ -442,9 +442,13 @@ fn lerp_channel(a: u8, b: u8, t: f32) -> u8 {
     (a as f32 + (b as f32 - a as f32) * t).round() as u8
 }
 
-fn config_path() -> Option<PathBuf> {
+pub(crate) fn config_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
-    Some(PathBuf::from(home).join(".config/bdw/theme"))
+    Some(PathBuf::from(home).join(".config/bdw"))
+}
+
+fn config_path() -> Option<PathBuf> {
+    config_dir().map(|dir| dir.join("theme"))
 }
 
 /// Best-effort: a missing/unreadable/corrupt file just falls back to Nord,
