@@ -1,4 +1,5 @@
 mod app;
+mod lifecycle;
 mod model;
 mod source;
 mod theme;

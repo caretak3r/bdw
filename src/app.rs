@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use chrono::{DateTime, Utc};
 use crossterm::event::KeyCode;
 
-use crate::model::{Actor, Counts, FeedEvent, Issue, Status};
+use crate::model::{Actor, Counts, Dependency, FeedEvent, Issue, Status};
 use crate::theme::{Theme, ThemeKind};
 
 /// Cap on the merged feed ring; oldest events fall off the back.
@@ -289,10 +289,15 @@ impl App {
     /// issues never show the blocked glyph, even if a stale `blocks` link
     /// still points at something open.
     pub(crate) fn is_blocked(&self, issue: &Issue) -> bool {
-        if issue.status != Status::Open {
-            return false;
-        }
-        issue.dependencies.iter().any(|dep| {
+        issue.status == Status::Open && self.unmet_blockers(issue).next().is_some()
+    }
+
+    /// `blocks` links whose target is still unfinished.
+    pub(crate) fn unmet_blockers<'a>(
+        &'a self,
+        issue: &'a Issue,
+    ) -> impl Iterator<Item = &'a Dependency> + 'a {
+        issue.dependencies.iter().filter(|dep| {
             dep.dep_type == "blocks"
                 && self
                     .by_id

@@ -271,6 +271,9 @@ fn draw_banner(f: &mut Frame, area: Rect, app: &App) {
                 .or(issue.updated_at)
                 .map(|at| format!("{}s", (now - at).num_seconds().max(0)))
                 .unwrap_or_else(|| "—".to_string());
+            let since = crate::lifecycle::current(app, issue)
+                .map(|s| format!("  ({})", s.short(now)))
+                .unwrap_or_default();
             Line::from(vec![
                 Span::styled(age, Style::default().fg(app.theme.dimmer)),
                 Span::raw("  "),
@@ -281,7 +284,10 @@ fn draw_banner(f: &mut Frame, area: Rect, app: &App) {
                 Span::raw("  "),
                 Span::styled(issue.title.clone(), Style::default().fg(fg)),
                 Span::raw("  "),
-                Span::styled(format!("· {change}"), Style::default().fg(app.theme.dim)),
+                Span::styled(
+                    format!("· {change}{since}"),
+                    Style::default().fg(app.theme.dim),
+                ),
             ])
         })
         .collect();

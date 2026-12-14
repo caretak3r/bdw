@@ -53,7 +53,6 @@ pub(crate) struct Dependency {
     pub(crate) depends_on_id: String,
     #[serde(rename = "type")]
     pub(crate) dep_type: String,
-    #[allow(dead_code)]
     pub(crate) created_at: Option<DateTime<Utc>>,
     #[allow(dead_code)]
     pub(crate) created_by: Option<String>,
@@ -86,6 +85,10 @@ pub(crate) struct Issue {
     pub(crate) created_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub(crate) updated_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub(crate) started_at: Option<DateTime<Utc>>,
+    #[serde(default)]
+    pub(crate) closed_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub(crate) dependencies: Vec<Dependency>,
     #[serde(default)]

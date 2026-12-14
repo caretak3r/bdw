@@ -379,6 +379,25 @@ pub(crate) fn ordinal_at_row(app: &App, area: Rect, row: u16) -> Option<usize> {
     (list_pos < total).then_some(list_pos)
 }
 
+/// `text` cut to `max` terminal columns, ending in `…` when shortened.
+fn truncate(text: &str, max: usize) -> String {
+    if Span::raw(text).width() <= max {
+        return text.to_string();
+    }
+    let mut out = String::new();
+    let mut w = 0;
+    for c in text.chars() {
+        let cw = Span::raw(c.to_string()).width();
+        if w + cw + 1 > max {
+            break;
+        }
+        out.push(c);
+        w += cw;
+    }
+    out.push('…');
+    out
+}
+
 /// Background mix of yellow behind the row of the task being worked on.
 const CURRENT_TINT: f32 = 0.14;
 
@@ -421,6 +440,7 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
     let epic_progress = epic_counts(app);
     let total_rows = all_rows.len();
     let mut items = Vec::with_capacity(total_rows);
+    let now = chrono::Utc::now();
 
     for (row_idx, row) in all_rows.into_iter().enumerate() {
         match row {
@@ -489,18 +509,31 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
                     Span::raw(" "),
                     Span::styled(issue.id.clone(), Style::default().fg(id_color)),
                     Span::raw(" "),
-                    Span::styled(issue.title.clone(), title_style),
-                    Span::raw("  "),
                 ];
+                let mut tail = vec![Span::raw("  ")];
                 match epic_progress.get(issue.id.as_str()) {
-                    Some(&(closed, total)) => spans.push(epic_bar(closed, total, &app.theme)),
-                    None if issue.issue_type == "epic" => spans.push(epic_bar(0, 0, &app.theme)),
-                    None => spans.push(mini_bar(stage_fill(&issue.status), icon_color)),
+                    Some(&(closed, total)) => tail.push(epic_bar(closed, total, &app.theme)),
+                    None if issue.issue_type == "epic" => tail.push(epic_bar(0, 0, &app.theme)),
+                    None => tail.push(mini_bar(stage_fill(&issue.status), icon_color)),
                 }
                 if let Some(prio) = priority_span(issue.priority, &app.theme) {
-                    spans.push(Span::raw("  "));
-                    spans.push(prio);
+                    tail.push(Span::raw("  "));
+                    tail.push(prio);
                 }
+                if let Some(stamp) = crate::lifecycle::current(app, issue) {
+                    let color = if is_selected {
+                        app.theme.highlight_fg
+                    } else {
+                        stamp.kind.color(&app.theme)
+                    };
+                    tail.push(Span::raw("  "));
+                    tail.push(Span::styled(stamp.short(now), Style::default().fg(color)));
+                }
+                // Shorten the title so the bar, priority and timestamp stay on screen.
+                let used: usize = spans.iter().chain(&tail).map(Span::width).sum();
+                let room = (area.width as usize).saturating_sub(2 + used).max(8);
+                spans.push(Span::styled(truncate(&issue.title, room), title_style));
+                spans.extend(tail);
 
                 let mut item = ListItem::new(Line::from(spans));
                 let pulse = app.issue_pulse(&issue.id);

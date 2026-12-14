@@ -10,6 +10,7 @@ use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
 use ratatui::Frame;
 
 use crate::app::App;
+use crate::lifecycle::Kind;
 use crate::theme::Theme;
 
 use super::feed::{change_label, status_label};
@@ -63,6 +64,47 @@ pub(crate) fn draw(f: &mut Frame, area: Rect, app: &App) {
             theme,
         ),
     ];
+
+    lines.push(Line::raw(""));
+    lines.push(Line::from(Span::styled(
+        "TIMELINE",
+        Style::default().fg(theme.dimmer),
+    )));
+    let now = chrono::Utc::now();
+    let milestones = crate::lifecycle::milestones(app, issue);
+    if milestones.is_empty() {
+        lines.push(Line::from(Span::styled(
+            "  no dates recorded",
+            Style::default().fg(theme.dim),
+        )));
+    }
+    for stamp in &milestones {
+        lines.push(Line::from(vec![
+            Span::styled(
+                format!("{:>10}  ", stamp.kind.label()),
+                Style::default().fg(stamp.kind.color(theme)),
+            ),
+            Span::styled(
+                crate::lifecycle::absolute(stamp.at),
+                Style::default().fg(theme.fg),
+            ),
+            Span::styled(
+                format!("  {} ago", crate::lifecycle::short_age(now, stamp.at)),
+                Style::default().fg(theme.dim),
+            ),
+        ]));
+    }
+    let find = |kind| milestones.iter().find(|s| s.kind == kind).map(|s| s.at);
+    let took = match (find(Kind::Started), find(Kind::Completed)) {
+        (Some(start), Some(end)) => Some(("took", crate::lifecycle::duration(start, end))),
+        (None, Some(end)) => {
+            find(Kind::Opened).map(|open| ("open for", crate::lifecycle::duration(open, end)))
+        }
+        _ => None,
+    };
+    if let Some((label, span)) = took {
+        lines.push(kv_line(label, span, theme));
+    }
 
     push_section(
         &mut lines,
