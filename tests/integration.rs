@@ -48,6 +48,9 @@ fn check_mode_sees_a_real_bd_project() {
         .expect("failed to run bd init");
     assert!(init_status.success(), "bd init failed");
 
+    // bd >= 1.3 leaves the interactions.jsonl sidecar off unless asked.
+    run_bd(root, &["config", "set", "audit.enabled", "true"]);
+
     let created = run_bd(
         root,
         &[
