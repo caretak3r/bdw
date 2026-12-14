@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.0](https://github.com/caretak3r/bdw/compare/v0.1.3...v0.2.0) - 2026-12-14
+
+### Added
+
+- *(lifecycle)* show start, pause, block and completion timestamps
+- *(board)* highlight the task currently being worked on
+- *(board)* collapsible epic and status groups
+- *(theme)* add Kanagawa, One Dark, Monokai, Ayu Mirage, Night Owl
+
 ## [0.1.3](https://github.com/caretak3r/bdw/compare/v0.1.2...v0.1.3) - 2026-12-13
 
 ### Other

@@ -1,6 +1,6 @@
 [package]
 name = "bdw"
-version = "0.1.3"
+version = "0.2.0"
 edition = "2021"
 description = "Real-time terminal dashboard for beads (bd) task-tracking projects"
 license = "MIT"
