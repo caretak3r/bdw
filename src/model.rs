@@ -138,45 +138,15 @@ pub(crate) struct Counts {
     pub(crate) average_lead_time_hours: f64,
 }
 
-/// One line of `.beads/interactions.jsonl`. Census across 1,129 real events:
-/// `kind` is always `field_change`; creates/notes/comments never appear here.
-/// Parse `kind` as a plain string so an unknown value never fails parsing.
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct AuditEvent {
-    // Only used for schema completeness / potential future dedup; the feed
-    // keys off `(issue_id, timestamp)`, not this id.
-    #[allow(dead_code)]
-    pub(crate) id: String,
-    pub(crate) kind: String,
-    pub(crate) created_at: DateTime<Utc>,
-    #[serde(default)]
-    pub(crate) actor: Option<String>,
-    #[serde(default)]
-    pub(crate) issue_id: Option<String>,
-    #[serde(default)]
-    pub(crate) extra: AuditExtra,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub(crate) struct AuditExtra {
-    #[serde(default)]
-    pub(crate) field: Option<String>,
-    #[serde(default)]
-    pub(crate) new_value: Option<String>,
-    #[serde(default)]
-    pub(crate) old_value: Option<String>,
-    #[serde(default)]
-    pub(crate) reason: Option<String>,
-}
-
 /// Who caused a feed event. A thin wrapper (rather than a bare `String`) so
 /// the UI's actor->color hash has a single, stable type to key off.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub(crate) struct Actor(pub(crate) String);
 
-/// What changed. Audit events map onto `StatusChanged`/`PriorityChanged` when
-/// their `field` matches, `FieldChanged` otherwise; the snapshot differ only
-/// ever produces `Created`, `StatusChanged`, `PriorityChanged`, or `Touched`.
+/// What changed. History rows map onto the typed variants where they can,
+/// `FieldChanged` for other edited fields and `Note` for the rest (labels,
+/// dependencies, comments); the snapshot differ only ever produces `Created`,
+/// `StatusChanged`, `PriorityChanged`, or `Touched`.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Change {
     Created,
@@ -189,6 +159,8 @@ pub(crate) enum Change {
         new: Option<i32>,
     },
     Touched,
+    /// A history entry with no typed form, already rendered as text.
+    Note(String),
     FieldChanged {
         field: String,
         old: Option<String>,
@@ -205,6 +177,6 @@ pub(crate) struct FeedEvent {
     pub(crate) change: Change,
     pub(crate) reason: Option<String>,
     /// `true` when synthesized by the snapshot differ rather than read from
-    /// the audit log; the UI renders derived events as dim italic `derived`.
+    /// `bd history`; the UI renders derived events as dim italic `derived`.
     pub(crate) derived: bool,
 }

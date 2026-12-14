@@ -154,6 +154,7 @@ pub(crate) fn change_label(change: &Change) -> String {
             format!("priority {} → {}", fmt_prio(*old), fmt_prio(*new))
         }
         Change::Touched => "touched".to_string(),
+        Change::Note(text) => text.clone(),
         Change::FieldChanged { field, old, new } => format!(
             "{field} {} → {}",
             old.as_deref().unwrap_or("—"),

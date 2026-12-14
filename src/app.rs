@@ -26,12 +26,12 @@ pub(crate) const BANNER_MS: i64 = 6000;
 pub(crate) const BANNER_CAP: usize = 6;
 
 /// Everything one refresh cycle produces: a fresh bd snapshot, its counts,
-/// and this cycle's audit + derived feed events (already newest-first).
+/// and this cycle's history + derived feed events (already newest-first).
 pub(crate) struct RefreshOutcome {
     pub(crate) issues: Vec<Issue>,
     pub(crate) counts: Counts,
     pub(crate) events: Vec<FeedEvent>,
-    pub(crate) malformed: usize,
+    pub(crate) history_failures: usize,
     pub(crate) at: DateTime<Utc>,
 }
 
@@ -163,7 +163,7 @@ pub(crate) struct App {
     seeded: bool,
     pub(crate) selected: usize,
     pub(crate) last_update: Option<DateTime<Utc>>,
-    pub(crate) malformed: usize,
+    pub(crate) history_failures: usize,
     pub(crate) should_quit: bool,
     pub(crate) mode: Mode,
     pub(crate) group_by: GroupBy,
@@ -202,7 +202,7 @@ impl App {
             seeded: false,
             selected: 0,
             last_update: None,
-            malformed: 0,
+            history_failures: 0,
             should_quit: false,
             mode: Mode::Normal,
             group_by: GroupBy::Status,
@@ -230,11 +230,11 @@ impl App {
     /// Rebuilds board state wholesale from a fresh bd snapshot and merges
     /// this cycle's events onto the feed ring. `issues`/`counts` are always
     /// replaced from the snapshot, never patched from events, so a missed or
-    /// malformed event can never leave the board in a wrong state.
+    /// history_failures event can never leave the board in a wrong state.
     pub(crate) fn apply_refresh(&mut self, outcome: RefreshOutcome) {
         let was_seeded = self.seeded;
         self.counts = outcome.counts;
-        self.malformed = outcome.malformed;
+        self.history_failures = outcome.history_failures;
         self.last_update = Some(outcome.at);
 
         for event in &outcome.events {
@@ -740,7 +740,7 @@ mod tests {
             issues,
             counts: Counts::default(),
             events: Vec::new(),
-            malformed: 0,
+            history_failures: 0,
             at: Utc::now(),
         });
         app
@@ -757,7 +757,7 @@ mod tests {
                 feed_event("a-1", Some("alice"), t0 + chrono::Duration::seconds(2)),
                 feed_event("a-1", Some("alice"), t0 + chrono::Duration::seconds(1)),
             ],
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
         assert_eq!(app.issues.len(), 1);
@@ -775,7 +775,7 @@ mod tests {
             issues: vec![issue("a-1", "closed"), issue("a-2", "open")],
             counts: Counts::default(),
             events: vec![feed_event("a-2", None, t0 + chrono::Duration::seconds(3))],
-            malformed: 0,
+            history_failures: 0,
             at: t0 + chrono::Duration::seconds(3),
         });
         assert_eq!(app.issues.len(), 2);
@@ -795,7 +795,7 @@ mod tests {
             issues: vec![issue("a-1", "open")],
             counts: Counts::default(),
             events: vec![feed_event("a-1", Some("alice"), t0)],
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
         assert_eq!(app.issue_pulse("a-1"), 0.0);
@@ -806,7 +806,7 @@ mod tests {
             issues: vec![issue("a-1", "closed")],
             counts: Counts::default(),
             events: vec![feed_event("a-1", Some("alice"), t0)],
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
         assert!(app.issue_pulse("a-1") > 0.0);
@@ -826,7 +826,7 @@ mod tests {
             ],
             counts: Counts::default(),
             events: vec![feed_event("a-3", None, t0)],
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
         // Second refresh: a-1 stays in_progress untouched, a-3 just closed
@@ -840,7 +840,7 @@ mod tests {
             ],
             counts: Counts::default(),
             events: vec![feed_event("a-3", None, t0)],
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
 
@@ -866,7 +866,7 @@ mod tests {
             issues: vec![issue("a-1", "open")],
             counts: Counts::default(),
             events,
-            malformed: 0,
+            history_failures: 0,
             at: t0,
         });
         assert_eq!(app.feed.len(), FEED_CAP);
@@ -903,7 +903,7 @@ mod tests {
             ],
             counts: Counts::default(),
             events: Vec::new(),
-            malformed: 0,
+            history_failures: 0,
             at: Utc::now(),
         });
 

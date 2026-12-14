@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
+use super::history::HistoryRow;
 use crate::model::{Counts, Issue};
 
 const TIMEOUT: Duration = Duration::from_secs(10);
@@ -28,6 +29,7 @@ struct StatusResponse {
     summary: Counts,
 }
 
+#[derive(Clone)]
 pub(crate) struct BdClient {
     root: PathBuf,
 }
@@ -35,10 +37,6 @@ pub(crate) struct BdClient {
 impl BdClient {
     pub(crate) fn new(root: PathBuf) -> Self {
         Self { root }
-    }
-
-    pub(crate) fn interactions_path(&self) -> PathBuf {
-        self.root.join(".beads").join("interactions.jsonl")
     }
 
     async fn run(&self, args: &[&str]) -> Result<String, BdError> {
@@ -78,6 +76,13 @@ impl BdClient {
     pub(crate) async fn snapshot(&self) -> Result<Vec<Issue>, BdError> {
         let raw = self.run(&["list", "--all", "--flat"]).await?;
         Ok(serde_json::from_str(&raw)?)
+    }
+
+    /// The audit trail of one issue, newest first.
+    pub(crate) async fn history(&self, id: &str) -> Result<Vec<HistoryRow>, BdError> {
+        let raw = self.run(&["history", id, "--events"]).await?;
+        let rows: Option<Vec<HistoryRow>> = serde_json::from_str(&raw)?;
+        Ok(rows.unwrap_or_default())
     }
 
     pub(crate) async fn counts(&self) -> Result<Counts, BdError> {

@@ -370,7 +370,7 @@ mod tests {
             issues: vec![issue("v-1", "open")],
             counts: Counts::default(),
             events: Vec::new(),
-            malformed: 0,
+            history_failures: 0,
             at: chrono::Utc::now(),
         });
 

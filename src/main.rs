@@ -20,7 +20,8 @@ use ratatui::Terminal;
 
 use app::{Action, App, Mode, RefreshOutcome};
 use source::bd::BdClient;
-use source::events::{audit_to_feed_event, diff_snapshots, Tailer};
+use source::events::diff_snapshots;
+use source::history::HistoryFeed;
 
 /// Never invoke `bd` more than once per second, even under a storm of fs
 /// events or manual repeated saves.
@@ -84,10 +85,7 @@ async fn run_check(root: PathBuf) -> Result<()> {
     let issues = client.snapshot().await.context("bd list failed")?;
     let counts = client.counts().await.context("bd status failed")?;
 
-    let mut tailer = Tailer::new();
-    let tail = tailer
-        .read_new(&client.interactions_path())
-        .context("reading interactions.jsonl failed")?;
+    let batch = HistoryFeed::default().refresh(&client, &issues).await;
 
     let next: HashMap<String, model::Issue> = issues
         .iter()
@@ -96,8 +94,9 @@ async fn run_check(root: PathBuf) -> Result<()> {
         .collect();
     let prev: HashMap<String, model::Issue> = HashMap::new();
 
-    let mut feed_events: Vec<_> = tail.events.iter().map(audit_to_feed_event).collect();
-    feed_events.extend(diff_snapshots(&prev, &next, &tail.events));
+    let history_events = batch.events.len();
+    let mut feed_events = batch.events;
+    feed_events.extend(diff_snapshots(&prev, &next, &batch.covered));
 
     println!("root: {}", root.display());
     println!("issues parsed: {}", issues.len());
@@ -111,10 +110,10 @@ async fn run_check(root: PathBuf) -> Result<()> {
         counts.ready_issues,
         counts.total_issues,
     );
-    println!("audit events tailed: {}", tail.events.len());
-    println!("malformed audit lines: {}", tail.malformed);
+    println!("history events: {history_events}");
+    println!("history fetch failures: {}", batch.failures);
     println!(
-        "feed events (audit + derived vs empty prev): {}",
+        "feed events (history + derived vs empty prev): {}",
         feed_events.len()
     );
     Ok(())
@@ -297,13 +296,13 @@ fn spawn_input_reader(tx: tokio::sync::mpsc::Sender<Event>) {
     });
 }
 
-/// notify watch on `.beads/` (non-recursive — `last-touched` and
-/// `interactions.jsonl` live directly under it; the heavier
+/// notify watch on `.beads/` (non-recursive — `last-touched` lives directly
+/// under it and bd rewrites it on every command; the heavier
 /// `embeddeddolt/` subtree would just add debounce noise) → 250ms debounce
 /// → refresh, plus a 10s fallback tick and a 1/s refresh floor.
 async fn refresh_loop(root: PathBuf, tx: tokio::sync::mpsc::Sender<RefreshOutcome>) {
     let client = BdClient::new(root.clone());
-    let mut tailer = Tailer::new();
+    let mut history = HistoryFeed::default();
     let mut prev: HashMap<String, model::Issue> = HashMap::new();
 
     let (dirty_tx, mut dirty_rx) = tokio::sync::mpsc::channel::<()>(64);
@@ -311,7 +310,7 @@ async fn refresh_loop(root: PathBuf, tx: tokio::sync::mpsc::Sender<RefreshOutcom
     // never receives anything and we fall back to the 10s tick alone.
     let _watcher = spawn_watcher(root.join(".beads"), dirty_tx);
 
-    if let Ok(outcome) = do_refresh(&client, &mut tailer, &mut prev).await {
+    if let Ok(outcome) = do_refresh(&client, &mut history, &mut prev).await {
         if tx.send(outcome).await.is_err() {
             return;
         }
@@ -336,7 +335,7 @@ async fn refresh_loop(root: PathBuf, tx: tokio::sync::mpsc::Sender<RefreshOutcom
 
         // A transient bd failure (e.g. a concurrent writer briefly holding a
         // lock) is silently retried on the next signal or fallback tick.
-        if let Ok(outcome) = do_refresh(&client, &mut tailer, &mut prev).await {
+        if let Ok(outcome) = do_refresh(&client, &mut history, &mut prev).await {
             if tx.send(outcome).await.is_err() {
                 break;
             }
@@ -381,14 +380,12 @@ fn spawn_watcher(
 
 async fn do_refresh(
     client: &BdClient,
-    tailer: &mut Tailer,
+    history: &mut HistoryFeed,
     prev: &mut HashMap<String, model::Issue>,
 ) -> Result<RefreshOutcome> {
     let issues = client.snapshot().await.context("bd list failed")?;
     let counts = client.counts().await.context("bd status failed")?;
-    let tail = tailer
-        .read_new(&client.interactions_path())
-        .context("reading interactions.jsonl failed")?;
+    let batch = history.refresh(client, &issues).await;
 
     let next: HashMap<String, model::Issue> = issues
         .iter()
@@ -396,8 +393,8 @@ async fn do_refresh(
         .map(|issue| (issue.id.clone(), issue))
         .collect();
 
-    let mut events: Vec<model::FeedEvent> = tail.events.iter().map(audit_to_feed_event).collect();
-    events.extend(diff_snapshots(prev, &next, &tail.events));
+    let mut events = batch.events;
+    events.extend(diff_snapshots(prev, &next, &batch.covered));
     events.sort_by_key(|e| std::cmp::Reverse(e.timestamp));
 
     *prev = next;
@@ -406,7 +403,7 @@ async fn do_refresh(
         issues,
         counts,
         events,
-        malformed: tail.malformed,
+        history_failures: batch.failures,
         at: chrono::Utc::now(),
     })
 }

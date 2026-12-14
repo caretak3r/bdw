@@ -48,9 +48,6 @@ fn check_mode_sees_a_real_bd_project() {
         .expect("failed to run bd init");
     assert!(init_status.success(), "bd init failed");
 
-    // bd >= 1.3 leaves the interactions.jsonl sidecar off unless asked.
-    run_bd(root, &["config", "set", "audit.enabled", "true"]);
-
     let created = run_bd(
         root,
         &[
@@ -97,12 +94,13 @@ fn check_mode_sees_a_real_bd_project() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("issues parsed: 1"), "stdout was:\n{stdout}");
     assert!(
-        stdout.contains("malformed audit lines: 0"),
+        stdout.contains("history fetch failures: 0"),
         "stdout was:\n{stdout}"
     );
-    // status: open -> in_progress -> closed is two field_change events.
+    // created, then open -> in_progress, then closed: three history rows,
+    // with the audit sidecar left at bd's default (off).
     assert!(
-        stdout.contains("audit events tailed: 2"),
+        stdout.contains("history events: 3"),
         "stdout was:\n{stdout}"
     );
 }

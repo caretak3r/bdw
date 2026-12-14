@@ -179,7 +179,7 @@ mod tests {
                 .collect(),
             counts: Counts::default(),
             events: Vec::new(),
-            malformed: 0,
+            history_failures: 0,
             at: Utc::now(),
         });
         app
