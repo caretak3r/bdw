@@ -33,7 +33,7 @@ const FALLBACK_TICK: Duration = Duration::from_secs(10);
 
 /// Real-time terminal dashboard for one beads (bd) project.
 #[derive(Parser)]
-#[command(name = "bdw")]
+#[command(name = "bdw", version)]
 struct Cli {
     /// Directory inside (or above) the bd project. Defaults to the current directory.
     path: Option<PathBuf>,
