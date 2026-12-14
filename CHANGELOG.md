@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0](https://github.com/caretak3r/bdw/compare/v0.2.0...v0.3.0) - 2026-12-14
+
+### Added
+
+- *(board)* remember folded groups per project
+
 ## [0.2.0](https://github.com/caretak3r/bdw/compare/v0.1.3...v0.2.0) - 2026-12-14
 
 ### Added
